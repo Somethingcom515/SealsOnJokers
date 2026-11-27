@@ -828,6 +828,13 @@ return {
                     'to a random joker',
                 }
             },
+            c_soe_loversq = {
+                name = 'The Lovers?',
+                text = {
+                    'Add the {C:attention}Wild{} Enhancement',
+                    'to a random joker',
+                }
+            },
             c_soe_magicianq = {
                 name = 'The Magician?',
                 text = {

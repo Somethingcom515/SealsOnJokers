@@ -419,7 +419,7 @@ SMODS.Joker{
         end
     end,
     calculate = function(self, card, context)
-        if not context.soe_fake_context then
+        if card.rank and not context.soe_fake_context then
             local effects, jokers, other_joker = {}, card.ability.extra.jokers, G.jokers.cards[card.rank+1]
             if other_joker and context.end_of_round and context.main_eval and other_joker.config.center_key ~= self.key then
                 jokers[#jokers+1] = other_joker.config.center_key

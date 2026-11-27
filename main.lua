@@ -291,6 +291,7 @@ function SEALS.is_eligible_for_seal(card)
 end
 
 function SEALS.is_eligible_for_property(card, property)
+    if not card or not card.ability then return false end
     if property == 'seal' then
         if not card.seal then return true end
         if G.deck and SEALS.has_seal(card, 'soe_sealseal') then return true end
@@ -1448,13 +1449,12 @@ function Card:set_ability(center, initial, delay_sprites)
     if self.base and self.base.soe_old_base then
         self.base = self.base.soe_old_base
     end
-    local g = oldcardsetability(self, center, initial, delay_sprites)
+    oldcardsetability(self, center, initial, delay_sprites)
     if has_cryptid then
         if G.GAME and G.GAME.modifiers.cry_force_seal then
             self:set_seal(G.GAME.modifiers.cry_force_seal, true, true)
         end
     end
-    return g
 end
 
 local oldcardsetbase = Card.set_base
@@ -2912,10 +2912,6 @@ for i, v in ipairs({'normal', 'jumbo', 'mega'}) do
         config = {extra = i>1 and 5 or 3, choose = i==3 and 2 or 1},
         group_key = 'k_synonym_pack',
         draw_hand = true,
-        loc_vars = function(self, _, card)
-            local cfg = (card and card.ability) or self.config
-            return {vars = {cfg.choose, cfg.extra}}
-        end,
         ease_background_colour = function()
             ease_colour(G.C.DYN_UI.MAIN, HEX('2D5E5A'))
             ease_background_colour({new_colour = HEX('2D5E5A'), special_colour = darken(G.C.BLACK, 0.2), contrast = 1.5})
@@ -5143,8 +5139,8 @@ function Card:click()
     end
 end
 
-function SEALS.perform_operations(val1, op, val2)
-    if type(val2) == 'number' then
+function SEALS.perform_operations(val1, op, val2, funcval2)
+    if type(val2) == 'number' or type(val2) == 'function' then
         if op == '=' then return val2 end
         if op == '+' then return val1 + val2 end
         if op == '-' then return val1 - val2 end
@@ -5152,6 +5148,7 @@ function SEALS.perform_operations(val1, op, val2)
         if op == '/' then return val1 / val2 end
         if op == '%' then return val1 % val2 end
         if op == '^' then return val1 ^ val2 end
+        if op == 'func' then return val2(val1, funcval2) end
     elseif type(val1) == 'number' and type(val2) == 'table' then
         local final = val1
         for _, v in ipairs(val2) do
@@ -5175,7 +5172,7 @@ function SMODS.get_probability_vars(trigger_obj, base_numerator, base_denominato
         if probmod then
             prevprobsid.numerator.changed = base_numerator ~= prevprobsid.numerator.value
             prevprobsid.denominator.changed = base_denominator ~= prevprobsid.denominator.value
-            local ops = {'=', '+', '-', '*', '/', '%', '^'}
+            local ops = {'=', '+', '-', '*', '/', '%', '^', 'func'}
             for _, v in ipairs(ops) do
                 if probmod[v] then
                     for _, vv in ipairs(probmod[v]) do
@@ -5233,7 +5230,7 @@ function SEALS.modify_card_values(card, modifytbl, exclusions, ignoreimmutable, 
     local cardwasindeck = card.added_to_deck
     if not nodeckeffects and cardwasindeck then card:remove_from_deck(true) end
     exclusions = exclusions or SEALS.card_value_exclusions
-    local ops = {'=', '+', '-', '*', '/', '%', '^'}
+    local ops = {'=', '+', '-', '*', '/', '%', '^', 'func'}
     local function modify_value(ref_table, ref_value, isdirectlyinability)
 		local value = ref_table[ref_value]
         if type(value) == 'table' and (ignoreimmutable or ref_value ~= 'immutable') and (not isdirectlyinability or exclusions[ref_value] ~= true) then
@@ -5269,7 +5266,7 @@ function SEALS.modify_card_values(card, modifytbl, exclusions, ignoreimmutable, 
     end
     local probmod = card.ability.soe_probability_modifier or {}
     for _, v in ipairs(ops) do
-        if modifytbl[v] then
+        if v ~= 'func' and modifytbl[v] then
             probmod[v] = probmod[v] or {}
             probmod[v][#probmod[v]+1] = {value = modifytbl[v], denominator = true, numerator = true}
         end
@@ -6052,7 +6049,9 @@ function SEALS.copy_card_but_not(card, key, extra, temp)
                 end
                 for _, v in ipairs(SMODS.Sticker.obj_buffer) do
                     if v ~= 'akyrs_concealed' then
-                        SMODS.Stickers[v]:apply(copy)
+                        if copy.ability[v] then
+                            SMODS.Stickers[v]:apply(copy)
+                        end
                         if v == key then SMODS.Stickers[v]:apply(copy, true) end
                     end
                 end
@@ -6121,7 +6120,7 @@ function SEALS.copy_card_but_not(card, key, extra, temp)
                 copy:set_edition(extra.edition, true, true)
             end
             for _, v in ipairs(SMODS.Sticker.obj_buffer) do
-                if v ~= 'akyrs_concealed' then
+                if copy.ability[v] and v ~= 'akyrs_concealed' then
                     SMODS.Stickers[v]:apply(copy)
                 end
             end
@@ -7025,7 +7024,7 @@ local oldauracanuse = G.P_CENTERS.c_aura.can_use
 SMODS.Spectral:take_ownership('c_aura',
     {
         can_use = function(self, card)
-            if G.hand and #G.hand.highlighted == 1 and G.hand.highlighted[1].edition and SEALS.is_eligible_for_property(self, 'edition') then
+            if G.hand and #G.hand.highlighted == 1 and G.hand.highlighted[1].edition and SEALS.is_eligible_for_property(G.hand.highlighted[1], 'edition') then
                 return true
             else
                 if oldauracanuse then
@@ -8120,13 +8119,13 @@ end
 SMODS.Back{
     key = 'seal',
     atlas = 'Enhancers',
-    pos = {x = 5, y = 2},
+    pos = {x = 5, y = 2}
 }
 
 SMODS.Back{
     key = 'merged',
     atlas = 'Enhancers',
-    pos = {x = 1, y = 2},
+    pos = {x = 1, y = 2}
 }
 
 SMODS.Back{
@@ -8139,7 +8138,7 @@ SMODS.Back{
 SMODS.Back{
     key = 'synonym',
     atlas = 'Enhancers',
-    pos = {x = 4, y = 2},
+    pos = {x = 4, y = 2}
 }
 
 --[[
@@ -8675,15 +8674,16 @@ function Game:update(dt)
                             if response.results[k] then
                                 if v.status == 'pending' then
                                     if response.results[k].status == 'ready' then
-                                        ready[k] = response.results[k].joker_file..'\njoker.soe_id = \''..k..'\'\njoker.soe_pirated = '..tostring(response.results[k].pirated)..'\njoker.soe_idea = \''..response.results[k].username..'\'\nreturn joker'
+                                        ready[k] = response.results[k].joker_file..'\n\njoker.soe_id = \''..k..'\'\njoker.soe_pirated = '..tostring(response.results[k].pirated)..'\njoker.soe_idea = \''..response.results[k].username..'\'\nreturn joker'
                                     elseif response.results[k].status == 'rejected' then
                                         rejected[#rejected+1] = {reason = response.results[k].rejection_reason, return_consumable = response.results[k].return_consumable, pirated = response.results[k].pirated}
-                                        SEALS.config.joker_requests[k] = nil
                                     end
                                 elseif v.status == 'ready' and v.joker_file and response.results[k].joker_file and v.joker_file ~= response.results[k].joker_file then
-                                    ready[k] = response.results[k].joker_file..'\njoker.soe_id = \''..k..'\'\njoker.soe_pirated = '..tostring(response.results[k].pirated)..'\njoker.soe_idea = \''..response.results[k].username..'\'\nreturn joker'
+                                    ready[k] = response.results[k].joker_file..'\n\njoker.soe_id = \''..k..'\'\njoker.soe_pirated = '..tostring(response.results[k].pirated)..'\njoker.soe_idea = \''..response.results[k].username..'\'\nreturn joker'
                                 end
-                                if response.results[k].status ~= 'rejected' then
+                                if response.results[k].status == 'rejected' then
+                                    SEALS.config.joker_requests[k] = nil
+                                else
                                     SEALS.config.joker_requests[k] = response.results[k]
                                 end
                             end
@@ -8823,11 +8823,13 @@ function Card:update(dt)
     self.config.soe_epsilon = info
     self.base.soe_epsilon = info
     oldupdate(self, dt)
-    if (self.eligible_strength_jokers or self.eligible_editionless_jokers) and SEALS.is_eligible_for_property(self, 'edition') then
+    if (self.eligible_strength_jokers or self.eligible_editionless_jokers) then
         local jokers = self.eligible_strength_jokers or self.eligible_editionless_jokers
         EMPTY(jokers)
-        for i, v in ipairs(G.jokers.cards) do
-            jokers[i] = v
+        for _, v in ipairs(G.jokers.cards) do
+            if v.ability.set == 'Joker' and SEALS.is_eligible_for_property(v, 'edition') then
+                jokers[#jokers+1] = v
+            end
         end
     end
     if G.deck and (self.edition and self.edition.soe_frozen or self.ability.soe_has_e_soe_frozen) and not (self.area and self.area.config.collection) and not self.config.center.soe_frozen_immune then
