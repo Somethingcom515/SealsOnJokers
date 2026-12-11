@@ -211,8 +211,8 @@ G.soe_apophenia_cache = {}
 local oldisface = Card.is_face
 function Card:is_face(from_boss)
     local g = oldisface(self, from_boss)
-    if not g or not SMODS.find_card('j_soe_apophenia')[1] or (self.debuff and not from_boss) or G.soe_from_face_check then return g end
-    local object, card, blind = SMODS.current_evaluated_object, G.soe_current_updated_card, G.soe_current_evaluated_blind
+    if not g or G.soe_from_face_check or (self.debuff and not from_boss) or not SMODS.find_card('j_soe_apophenia')[1] then return g end
+    local object, card, blind = SMODS.get_context_evaluee(), G.soe_current_updated_card, G.soe_current_evaluated_blind
     if object then
         local identifier = 'soe_evaluated_card_'..object.ID..STR_PACK(fix_context(SMODS.context_stack[#SMODS.context_stack].context))
         if G.soe_apophenia_cache[identifier] == nil then

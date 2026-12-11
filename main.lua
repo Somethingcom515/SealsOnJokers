@@ -1653,13 +1653,6 @@ SMODS.DynaTextEffect {
     end
 }
 
-local oldtableinsert = table.insert
-function table.insert(t, i, e)
-    if e == nil then t[#t+1] = i else
-		oldtableinsert(t, i, e)
-	end
-end
-
 local oldevaluatepokerhand = evaluate_poker_hand
 function evaluate_poker_hand(hand)
     G.soe_evaluating_poker_hand = true
@@ -6369,15 +6362,23 @@ function SEALS.get_line_range_from_file(path, linestart, lineend)
     return text
 end
 
-function SEALS.get_function_as_string(func)
-    local info = debug.getinfo(func, 'S')
+function SEALS.get_function_as_string(func, currentline)
+    local info = debug.getinfo(func, 'Sl')
     local loader, modid, path = info.source:match("=%[(.+) (.+) \"(.+)\"%]")
     local fullpath
     if not modid then fullpath = SMODS.MODS_DIR..'/lovely/dump/'..info.source:gsub('^@', '') else
     fullpath = SMODS.MODS_DIR..'/lovely/dump/'..loader..'/'..modid..'/'..path
     if not NFS.getInfo(fullpath) then fullpath = (modid == '_' and SMODS or SMODS.Mods[modid]).path..path end end
     if not NFS.getInfo(fullpath) then return end
-    return table.concat(SEALS.get_line_range_from_file(fullpath, info.linedefined, info.lastlinedefined), '\n')
+    if currentline then
+        return SEALS.get_line_range_from_file(fullpath, info.currentline, info.currentline)[1]
+    else
+        return table.concat(SEALS.get_line_range_from_file(fullpath, info.linedefined, info.lastlinedefined), '\n')
+    end
+end
+
+function SEALS.get_line_from_function(func)
+    return SEALS.get_function_as_string(func, true)
 end
 
 --[[
