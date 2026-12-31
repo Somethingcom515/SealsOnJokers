@@ -53,9 +53,6 @@ if card and card.ability then
     if card.ability.soe_mergedcards and card.ability.soe_mergedcards[1] then
         info_queue[#info_queue+1] = {set = 'Other', key = 'soe_merged_cards'}
     end
-    if Card.is(card, Card) and card.config.center.soe_pirated then
-        info_queue[#info_queue+1] = {set = 'Other', key = 'soe_pirated', vars = {SMODS.get_probability_vars(card, 1, 100, 'soe_pirated')}}
-    end
 end
 '''
 match_indent = true

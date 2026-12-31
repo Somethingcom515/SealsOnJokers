@@ -1314,22 +1314,6 @@ end
 
 local oldlocalize = localize
 function localize(args, ...)
-    if args == 'k_joker' then
-        if G.soe_request_result == true or G.soe_request_fixed == true then
-            return 'Your Joker'
-        elseif G.soe_request_result == false then
-            return 'Your Joker was rejected!'
-        end
-    end
-    if args == 'k_unlocked_ex' then
-        if G.soe_request_result == true then
-            return 'is ready!'
-        elseif G.soe_request_fixed == true then
-            return 'was fixed!'
-        elseif G.soe_request_result == false then
-            return 'Check the mod to see the reason'
-        end
-    end
     if type(args) ~= 'table' then return oldlocalize(args, ...) end
     if args.vars and G.soe_localize_vars_override then
         args.vars = G.soe_localize_vars_override
@@ -2356,69 +2340,6 @@ function SEALS.create_UIBox_your_purchases()
     return t
 end
 
-function SEALS.create_UIBox_rules(back_func)
-    return create_UIBox_generic_options({
-        back_func = back_func or 'exit_overlay_menu',
-        contents = {
-            {
-                n = G.UIT.R,
-                config = {
-                    padding = 0,
-                    align = "tm"
-                },
-                nodes = {
-                    {
-                        n = G.UIT.R,
-                        config = {
-                            emboss = 0.05,
-                            minh = 6,
-                            r = 0.1,
-                            minw = 6,
-                            align = "tm",
-                            padding = 0.2,
-                            colour = G.C.BLACK
-                        },
-                        nodes = {
-                            {
-                                n = G.UIT.R,
-                                config = {
-                                    padding = 0.2,
-                                    align = "cm"
-                                },
-                                nodes = {
-                                    {
-                                        n = G.UIT.T,
-                                        config = {
-                                            text =
-[[
-RULES
-1. I can decline your request
-(only if it's impossible or makes no sense)
-2. If you send too many spam/fake requests I might prevent you from sending more requests
-3. Be clear on what your joker should do
-4. Your request can be literally anything, no matter how difficult it is
-5. If I decline your request you will get your consumable back
-(unless it's obviously spam/fake)
-6. Your joker arrives when the game next checks the request (once every minute) after completion
-7. Do not expect your joker to be done instantly
-(I might be sleeping or the joker is difficult)
-8. If you use the code outside of Seals On Everything, you must give me full credit (Somethingcom515)
-]],
-                                            shadow = false,
-                                            scale = 0.45,
-                                            colour = G.C.UI.TEXT_LIGHT
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    })
-end
-
 local oldcreateuiboxyourcollection = create_UIBox_your_collection
 function create_UIBox_your_collection()
     if not G.GAME.soe_purchasingitems then return oldcreateuiboxyourcollection() end
@@ -2431,34 +2352,9 @@ function create_UIBox_Other_GameObjects()
     return SEALS.create_UIBox_your_purchases()
 end
 
-G.FUNCS.use_weekly_placeholder = function(e)
-    local card = e.config.ref_table
-    card:use_consumeable(card.area)
-    SEALS.event(function()
-        card:remove()
-        return true
-    end)
-    play_sound('whoosh2', math.random()*0.2 + 0.9,0.5)
-    play_sound('crumple'..math.random(1, 5), math.random()*0.2 + 0.9,0.5)
-end
-
-G.FUNCS.can_use_weekly_placeholder = function(e)
-    if e.config.ref_table:can_use_consumeable() then
-        e.config.colour = G.C.RED
-        e.config.button = 'use_weekly_placeholder'
-    else
-        e.config.colour = G.C.UI.BACKGROUND_INACTIVE
-        e.config.button = nil
-    end
-end
-
 local oldguidefuseandsellbuttons = G.UIDEF.use_and_sell_buttons
 function G.UIDEF.use_and_sell_buttons(card)
     local g = oldguidefuseandsellbuttons(card)
-    if card.area == G.soe_weeklyplaceholdercardarea then
-        g.nodes[1].nodes[2].nodes[1].nodes[1].config.button = 'use_weekly_placeholder'
-        g.nodes[1].nodes[2].nodes[1].nodes[1].config.func = 'can_use_weekly_placeholder'
-    end
     if card.area and card.area.config.type == 'joker' then
         if card.ability.soe_mergedcards and card.ability.soe_mergedcards[1] and not card.ability.consumeable then
             local nodes = g.nodes[1].nodes or {}
@@ -2783,82 +2679,6 @@ function SEALS.cache_context(card, center)
             if not anything then
                 G.soe_quantum_context_cache[k] = true
             end
-        end
-    end
-end
-
-local ok, https = pcall(require, 'SMODS.https')
-
-if ok then
-    local function get_cookie(callback, failcallback)
-        https.asyncRequest('https://somethingcom515--160ce48cba2311f1b9e51607ee4eb77e.web.val.run', function(code, body)
-            if code == 200 then
-                SEALS.config.javascript_bypass_cookie = JSON.decode(body).cookie
-                SMODS.save_mod_config(SEALS)
-                if callback then callback() end
-            else
-                print('Cookie failed: '..code..' '..body)
-                if failcallback then failcallback() end
-            end
-        end)
-    end
-
-    function SEALS.request(endpoint, methodorcallback, data, callback)
-        if not endpoint then return end
-        local method = type(methodorcallback) == 'string' and methodorcallback or 'GET'
-        if not callback and type(methodorcallback) == 'function' then
-            callback = methodorcallback
-        end
-        local options = {
-            method = method,
-            headers = {
-                ['User-Agent'] = 'Mozilla/5.0 (X11; Linux x86_64; rv:155.0) Gecko/20100101 Firefox/155.0',
-                ['Content-Type'] = method == 'POST' and 'application/json' or nil,
-                ['Mod-Version'] = SEALS.version
-            },
-            data = data
-        }
-        local function callback2()
-            options.headers['Cookie'] = SEALS.config.javascript_bypass_cookie
-            https.asyncRequest('https://sealsoneverything.great-site.net/'..endpoint, options, function(code, body)
-                if code == 200 then
-                    if body:find('<html>') then
-                        if not G.soe_gotten_cookie then
-                            G.soe_gotten_cookie = true
-                            get_cookie(callback2, endpoint == 'submit' and function()
-                                if G.soe_weekly then
-                                    local card = SMODS.create_card({key = 'c_soe_placeholder', area = G.soe_weeklyplaceholdercardarea})
-                                    card.ability.soe_legitimate = true
-                                    G.soe_weeklyplaceholdercardarea:emplace(card)
-                                else
-                                    SMODS.add_card({key = 'c_soe_placeholder'}).ability.soe_legitimate = not G.soe_pirated
-                                end
-                            end or nil)
-                        else
-                            print('Cookie doesn\'t work')
-                            if endpoint == 'submit' then
-                                if G.soe_weekly then
-                                    local card = SMODS.create_card({key = 'c_soe_placeholder', area = G.soe_weeklyplaceholdercardarea})
-                                    card.ability.soe_legitimate = true
-                                    G.soe_weeklyplaceholdercardarea:emplace(card)
-                                else
-                                    SMODS.add_card({key = 'c_soe_placeholder'}).ability.soe_legitimate = not G.soe_pirated
-                                end
-                            end
-                        end
-                        return
-                    end
-                    G.soe_gotten_cookie = nil
-                    callback(code, body)
-                else
-                    callback(code, body)
-                end
-            end)
-        end
-        if SEALS.config.javascript_bypass_cookie then
-            callback2()
-        else
-            get_cookie(callback2)
         end
     end
 end
@@ -3916,11 +3736,6 @@ function copy_card(other, ...)
             g.ability.extra_slots_used = g.ability.extra_slots_used - (config.extra_slots_used or 0)
         end
     end
-    if g.config.center_key == 'c_soe_placeholder' and g.ability.soe_legitimate then
-        g.states.visible = false
-        g.ability.soe_dont_emplace = true
-        g:start_dissolve()
-    end
     g.soe_from_copy = nil
     return g
 end
@@ -4542,9 +4357,6 @@ function SEALS:calculate(context)
         if context.other_card.ability.legallysleeve == 'Plasma' then
             SMODS.calculate_effect({balance = true}, context.other_card)
         end
-    end
-    if context.post_trigger and is(context.other_card, Card) and context.other_card.config.center.soe_pirated and SMODS.pseudorandom_probability(context.other_card, 'soe_pirated', 1, 100) then
-        SEALS.permanently_delete_center(context.other_card.config.center)
     end
     if context.after and G.GAME.chips+SMODS.calculate_round_score() < G.GAME.blind.chips then
         SEALS.event(function()
@@ -5740,20 +5552,27 @@ function SEALS.is_return_entry_this_type(entry, type)
     end
 end
 
-function SEALS.permanently_delete_center(center, update)
-    local cards = {}
+function SEALS.delete_center(center)
+    center = G.P_CENTERS[center] or center
     for _, v in ipairs(G.I.CARD) do
-        if is(v, Card) and v.config.center_key == center.key then
-            cards[#cards+1] = v.area
+        if is(v, Card) and v.config.center == center then
             v.destroyed_by_gallowsbird = true
             v:soe_no_touching3()
         end
     end
     G.P_CENTERS[center.key] = nil
-    for i, v in ipairs(G.P_CENTER_POOLS.Joker) do
+    for i, v in ipairs(G.P_CENTER_POOLS[center.set]) do
         if v.key == center.key then
-            table.remove(G.P_CENTER_POOLS.Joker, i)
+            table.remove(G.P_CENTER_POOLS[center.set], i)
             break
+        end
+    end
+    if center.consumeable then
+        for i, v in ipairs(G.P_CENTER_POOLS.Consumeables) do
+            if v.key == center.key then
+                table.remove(G.P_CENTER_POOLS.Consumeables, i)
+                break
+            end
         end
     end
     center.obj_table[center.key] = nil
@@ -5763,11 +5582,6 @@ function SEALS.permanently_delete_center(center, update)
             break
         end
     end
-    if center.soe_id and not update then
-        SEALS.config.joker_requests[center.soe_id] = nil
-        NFS.remove(SEALS.path..'custom/'..center.soe_id..'.lua')
-    end
-    return cards
 end
 
 for _, v in ipairs({G.P_CENTERS, SMODS.Centers}) do
@@ -6782,7 +6596,7 @@ SMODS.DrawStep{
     key = 'boostershader',
     order = 10,
     func = function(self)
-        if self.config.center.boostershader or self.ability.set == 'soe_Phantom' and self.config.center_key ~= 'c_soe_cannotfinditemwithkeyc_deja_vu' and self.config.center_key ~= 'c_soe_placeholder' then
+        if self.config.center.boostershader or self.ability.set == 'soe_Phantom' and self.config.center_key ~= 'c_soe_cannotfinditemwithkeyc_deja_vu' then
             self.children.center:draw_shader('booster',nil, self.ARGS.send_to_shader)
         end
     end
@@ -8036,14 +7850,6 @@ function Card:calculate_edition(context)
     return oldcalculateedition(self, context)
 end
 
-local oldcardareacanhighlight = CardArea.can_highlight
-function CardArea:can_highlight(...)
-    if not G.CONTROLLER.HID.controller and self.config.soe_placeholder then
-        return true
-    end
-    return oldcardareacanhighlight(self, ...)
-end
-
 local oldhighlight = Card.highlight
 function Card:highlight(is_higlighted)
     if is_higlighted and self.config.center_key == 'j_soe_sealjoker2' and self.area == G.jokers then
@@ -8054,15 +7860,6 @@ function Card:highlight(is_higlighted)
     elseif self.children.soe_seal2buttons then
         self.children.soe_seal2buttons:remove()
         self.children.soe_seal2buttons = nil
-    end
-    if is_higlighted and self.config.center_key == 'c_soe_placeholder' and (self.area == G.consumeables or self.area == G.soe_weeklyplaceholdercardarea) then
-        self.children.soe_rulesbutton = UIBox({
-            definition = G.UIDEF.soe_rules_button(self),
-            config = {align = 'cl', major = self, parent = self, offset = {x = 0.5, y = 0}}
-        })
-    elseif self.children.soe_rulesbutton then
-        self.children.soe_rulesbutton:remove()
-        self.children.soe_rulesbutton = nil
     end
     oldhighlight(self, is_higlighted)
     if SEALS.has_seal(self, 'soe_negativeseal') and not is_higlighted then
@@ -8389,13 +8186,6 @@ SEALS.config_tab = function()
             ref_value = 'indicators',
             callback = emptyfunc
         })
-        configoptions[#configoptions+1] = create_toggle({
-            label = 'Community Mode',
-            info = {'Everybody else\'s Jokers are also put into the game'},
-            ref_table = SEALS.config,
-            ref_value = 'communitymode',
-            callback = function() G.soe_force_check = true end
-        })
     end
     configoptions[#configoptions+1] = create_toggle({
         label = 'Permanent Seal 2 effect',
@@ -8422,123 +8212,9 @@ SEALS.config_tab = function()
     }
 end
 
-SEALS.extra_tabs = function()
-    return {
-        {
-            label = 'Last Rejection Reasons',
-            tab_definition_function = function()
-                return {
-                    n = G.UIT.ROOT,
-                    config = {
-                        emboss = 0.05,
-                        minh = 6,
-                        r = 0.1,
-                        minw = 6,
-                        align = 'tm',
-                        padding = 0.2,
-                        colour = G.C.BLACK
-                    },
-                    nodes = {
-                        {
-                            n = G.UIT.R,
-                            config = {
-                                padding = 0.2,
-                                align = 'cm'
-                            },
-                            nodes = {
-                                {
-                                    n = G.UIT.T,
-                                    config = {
-                                        text = table.concat(SEALS.config.last_rejection_reasons, '\n\n'),
-                                        shadow = false,
-                                        scale = 0.375,
-                                        colour = G.C.UI.TEXT_LIGHT
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            end
-        },
-        {
-            label = 'Free Weekly Placeholder',
-            tab_definition_function = function()
-                G.soe_weeklyplaceholdercardarea = CardArea(
-                    G.ROOM.T.x + 0.2 * G.ROOM.T.w / 2,
-                    G.ROOM.T.h,
-                    G.CARD_W,
-                    G.CARD_H,
-                    {card_limit = 1, type = 'title', highlight_limit = 1, collection = true, align_buttons = true, soe_placeholder = true}
-                )
-                local card = SMODS.create_card({key = 'c_soe_placeholder', area = G.soe_weeklyplaceholdercardarea, skip_materialize = true})
-                local oldcardarearemove = G.soe_weeklyplaceholdercardarea.remove
-                function G.soe_weeklyplaceholdercardarea:remove(...)
-                    G.soe_time = nil
-                    oldcardarearemove(self, ...)
-                    G.soe_weeklyplaceholdercardarea = nil
-                end
-                card.ability.soe_legitimate = true
-                if SEALS.config.weekly_placeholder_used then
-                    G.soe_used_text = 'It was used up.'
-                    local center = sc(card.config.center)
-                    center.unlocked = false
-                    card:set_sprites(center)
-                else
-                    G.soe_used_text = 'It\'s available. Click to use.'
-                end
-                G.soe_countdown_text = 'Please Wait...'
-                G.soe_nice_try_text = ''
-                G.soe_weeklyplaceholdercardarea:emplace(card)
-                SEALS.request('time', function(code, body) -- The only reason I'm not using os.time or os.date is so people can't just change their local time.
-                    if code == 200 then
-                        G.soe_time = JSON.decode(body).time
-                        if math.abs(os.time()-G.soe_time) > 3600 then
-                            G.soe_nice_try_text = 'Nice try.'
-                        end
-                    else
-                        G.soe_countdown_text = 'Failed to get time'
-                        print('Time failed: '..code..' '..body)
-                    end
-                end)
-                return {
-                    n = G.UIT.ROOT,
-                    config = {
-                        emboss = 0.05,
-                        minh = 6,
-                        r = 0.1,
-                        minw = 6,
-                        align = 'cm',
-                        padding = 0.2,
-                        colour = G.C.BLACK
-                    },
-                    nodes = {
-                        {
-                            n = G.UIT.C,
-                            config = {align = 'cm', padding = 0},
-                            nodes = {
-                                {n = G.UIT.R, config = {align = 'cm'}, nodes = {{n = G.UIT.B, config = {w = 0, h = 1}}}},
-                                {n = G.UIT.R, config = {align = 'cm'}, nodes = {{n = G.UIT.O, config = {object = G.soe_weeklyplaceholdercardarea}}}},
-                                {n = G.UIT.R, config = {align = 'cm'}, nodes = {{n = G.UIT.B, config = {w = 0, h = 0.1}}}},
-                                {n = G.UIT.R, config = {align = 'cm'}, nodes = {{n = G.UIT.T, config = {ref_table = G, ref_value = 'soe_used_text', colour = G.C.UI.TEXT_LIGHT, scale = 0.25, shadow = false}}}},
-                                {n = G.UIT.R, config = {align = 'cm'}, nodes = {{n = G.UIT.B, config = {w = 0, h = 0.1}}}},
-                                {n = G.UIT.R, config = {align = 'cm'}, nodes = {{n = G.UIT.T, config = {ref_table = G, ref_value = 'soe_countdown_text', colour = G.C.UI.TEXT_LIGHT, scale = 0.5, shadow = false}}}},
-                                {n = G.UIT.R, config = {align = 'cm'}, nodes = {{n = G.UIT.B, config = {w = 0, h = 0.1}}}},
-                                {n = G.UIT.R, config = {align = 'cm'}, nodes = {{n = G.UIT.T, config = {ref_table = G, ref_value = 'soe_nice_try_text', colour = G.C.UI.TEXT_LIGHT, scale = 0.25, shadow = false}}}}
-                            },
-                        }
-                    }
-                }
-            end
-        }
-    }
-end
-
 SEALS.seal_dt = 0
 SEALS.rainbow_seal_dt = 0
 SEALS.detached_red_seal_dt = 0
-SEALS.joker_request_check_dt = 0
-SEALS.joker_request_check_interval = 60
 local oldgameupdate = Game.update
 function Game:update(dt)
     oldgameupdate(self, dt)
@@ -8651,136 +8327,6 @@ function Game:update(dt)
         end
         G.GAME.round_resets.discards = G.GAME.current_round.discards_left
         G.GAME.round_resets.hands = G.GAME.current_round.hands_left
-    end
-    if ok and not G.soe_gotten_cookie and (SEALS.config.communitymode or next(SEALS.config.joker_requests) or next(SEALS.config.current_public_jokers)) then
-        SEALS.joker_request_check_dt = SEALS.joker_request_check_dt + dt
-        if SEALS.joker_request_check_dt > SEALS.joker_request_check_interval or G.soe_force_check then
-            G.soe_force_check = nil
-            SEALS.joker_request_check_dt = SEALS.joker_request_check_dt - SEALS.joker_request_check_interval
-            local request_ids = {}
-            for k in pairs(SEALS.config.joker_requests) do
-                request_ids[#request_ids+1] = k
-            end
-            if G.deck and request_ids[1] then
-                SEALS.request('check', 'POST', JSON.encode({request_ids = request_ids}), function(code, body)
-                    if code == 200 then
-                        local response = JSON.decode(body)
-                        local ready, rejected = {}, {}
-                        if response.blocked then
-                            SEALS.joker_request_check_interval = 3600
-                        else
-                            SEALS.joker_request_check_interval = 60
-                        end
-                        for k, v in pairs(SEALS.config.joker_requests) do
-                            if response.results[k] then
-                                if v.status == 'pending' then
-                                    if response.results[k].status == 'ready' then
-                                        ready[k] = response.results[k].joker_file..'\n\njoker.soe_id = \''..k..'\'\njoker.soe_pirated = '..tostring(response.results[k].pirated)..'\njoker.soe_idea = \''..response.results[k].username..'\'\nreturn joker'
-                                    elseif response.results[k].status == 'rejected' then
-                                        rejected[#rejected+1] = {reason = response.results[k].rejection_reason, return_consumable = response.results[k].return_consumable, pirated = response.results[k].pirated}
-                                    end
-                                elseif v.status == 'ready' and v.joker_file and response.results[k].joker_file and v.joker_file ~= response.results[k].joker_file then
-                                    ready[k] = response.results[k].joker_file..'\n\njoker.soe_id = \''..k..'\'\njoker.soe_pirated = '..tostring(response.results[k].pirated)..'\njoker.soe_idea = \''..response.results[k].username..'\'\nreturn joker'
-                                end
-                                if response.results[k].status == 'rejected' then
-                                    SEALS.config.joker_requests[k] = nil
-                                else
-                                    SEALS.config.joker_requests[k] = response.results[k]
-                                end
-                            end
-                        end
-                        SMODS.save_mod_config(SEALS)
-                        for k, v in pairs(ready) do
-                            local key = 'j_soe_'..k
-                            local cards
-                            if G.P_CENTERS[key] then
-                                cards = SEALS.permanently_delete_center(G.P_CENTERS[key], true)
-                                notify_alert('j_joker', 'soe_request_fixed')
-                            else
-                                notify_alert('j_joker', 'soe_request_completion')
-                            end
-                            NFS.write(SEALS.path..'custom/'..k..'.lua', v)
-                            local oldsmodscurrentmod = SMODS.current_mod
-                            SMODS.current_mod = SEALS
-                            local joker = SMODS.load_file('custom/'..k..'.lua')()
-                            joker:inject()
-                            joker:process_loc_text()
-                            SEALS.parse_loc_txt(G.localization.descriptions[joker.set][joker.key])
-                            SMODS.current_mod = oldsmodscurrentmod
-                            if cards then
-                                for _, v in ipairs(cards) do
-                                    SMODS.add_card({key = key, area = v})
-                                end
-                            end
-                        end
-                        for _, v in ipairs(rejected) do
-                            notify_alert('j_joker', 'soe_request_rejected')
-                            table.insert(SEALS.config.last_rejection_reasons, 1, v.reason)
-                            if #SEALS.config.last_rejection_reasons == 9 then
-                                SEALS.config.last_rejection_reasons[9] = nil
-                            end
-                            if v.return_consumable then
-                                SMODS.add_card({key = 'c_soe_placeholder'}).ability.soe_legitimate = not v.pirated
-                            end
-                        end
-                    else
-                        print('Check failed: '..code..' '..body)
-                    end
-                end)
-            end
-            if SEALS.config.communitymode then
-                SEALS.request('public', function(code, body)
-                    if code == 200 then
-                        local response = JSON.decode(body)
-                        for k, v in pairs(response.public) do
-                            if not SEALS.config.current_public_jokers[k] and not SEALS.config.joker_requests[k] then
-                                SEALS.config.current_public_jokers[k] = true
-                                NFS.write(SEALS.path..'custom/'..k..'.lua', v.joker_file..'\n\njoker.soe_id = \''..k..'\'\njoker.soe_idea = \''..v.username..'\'\nreturn joker')
-                                local oldsmodscurrentmod = SMODS.current_mod
-                                SMODS.current_mod = SEALS
-                                local joker = SMODS.load_file('custom/'..k..'.lua')()
-                                joker:inject()
-                                joker:process_loc_text()
-                                SEALS.parse_loc_txt(G.localization.descriptions[joker.set][joker.key])
-                                SMODS.current_mod = oldsmodscurrentmod
-                            end
-                        end
-                    else
-                        print('Check failed: '..code..' '..body)
-                    end
-                end)
-            elseif next(SEALS.config.current_public_jokers) then
-                for k in pairs(SEALS.config.current_public_jokers) do
-                    if G.P_CENTERS['j_soe_'..k] then
-                        SEALS.permanently_delete_center(G.P_CENTERS['j_soe_'..k])
-                    end
-                end
-                SEALS.config.current_public_jokers = {}
-            end
-        end
-    end
-    if G.soe_time then
-        local oldtarget
-        if SEALS.config.weekly_placeholder_used then
-            local time = SEALS.config.weekly_placeholder_used
-            local days = fl(time/86400)
-            local daysleft = (-(days+4)%7)+1
-            oldtarget = days * 86400 + daysleft * 86400
-        end
-        local time = G.soe_time
-        if oldtarget and time >= oldtarget then
-            SEALS.config.weekly_placeholder_used = false
-            G.soe_used_text = 'It\'s available'
-            local card = G.soe_weeklyplaceholdercardarea.cards[1]
-            card:set_sprites(card.config.center)
-        end
-        local days = fl(time/86400)
-        local daysleft = (-(days+4)%7)+1
-        local target = days * 86400 + daysleft * 86400
-        G.soe_target = target
-        local diff = target - time
-        G.soe_countdown_text = string.format('Next in: %02d:%02d:%02d:%02d.%03d', fl(diff/86400), fl((diff%86400)/3600), fl((diff%3600)/60), diff%60, (diff%1)*1000)
-        G.soe_time = G.soe_time + dt
     end
 end
 
@@ -9327,12 +8873,6 @@ SMODS.Joker:take_ownership('j_mr_bones',
     },
     true
 )
-
-for _, v in ipairs(NFS.getDirectoryItems(SEALS.path..'custom')) do
-    if v ~= '.gitignore' then
-        SMODS.load_file('custom/'..v)()
-    end
-end
 
 local oldsmodsinjectitems = SMODS.injectItems
 function SMODS.injectItems()

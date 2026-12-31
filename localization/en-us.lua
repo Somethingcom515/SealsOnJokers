@@ -703,14 +703,6 @@ return {
                 name = 'SoulEverything Ability',
                 text = {
                 }
-            },
-            soe_pirated = {
-                name = 'Pirated',
-                text = {
-                    '{C:green}#1# in #2#{} chance to',
-                    '{C:attention}permanently{} delete self',
-                    'when triggered'
-                }
             }
         },
         Planet={
@@ -1170,15 +1162,7 @@ return {
                     '{C:attention}Merge{} any',
                     '{C:attention}#1#{} selected cards'
                 }
-            },
-            c_soe_placeholder = {
-                name = 'Placeholder',
-                text = {
-                    '{C:attention}Request{} a Joker',
-                    'to be made',
-                    '{C:inactive}(Read the Rules)'
-                }
-            },
+            }
         },
         soe_DetachedSeal = {
             Red = {
